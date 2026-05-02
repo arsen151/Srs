@@ -1,0 +1,120 @@
+-- =====================
+-- TABLES
+-- =====================
+
+CREATE TABLE clients (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100),
+    phone VARCHAR(20)
+);
+
+CREATE TABLE cars (
+    id SERIAL PRIMARY KEY,
+    client_id INT REFERENCES clients(id),
+    model VARCHAR(100)
+);
+
+CREATE TABLE services (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100),
+    price INT
+);
+
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    client_id INT REFERENCES clients(id),
+    car_id INT REFERENCES cars(id),
+    order_date DATE
+);
+
+CREATE TABLE order_services (
+    order_id INT REFERENCES orders(id),
+    service_id INT REFERENCES services(id),
+    PRIMARY KEY (order_id, service_id)
+);
+
+CREATE TABLE order_log (
+    id SERIAL PRIMARY KEY,
+    action VARCHAR(50),
+    action_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =====================
+-- DATA
+-- =====================
+
+INSERT INTO clients(name, phone) VALUES
+('Arsen', '87001234567'),
+('Ali', '87771234567'),
+('Dias', '87005554433');
+
+INSERT INTO cars(client_id, model) VALUES
+(1, 'Toyota Camry'),
+(2, 'BMW X5'),
+(3, 'Mercedes');
+
+INSERT INTO services(name, price) VALUES
+('Полировка', 20000),
+('Мойка', 5000);
+
+INSERT INTO orders(client_id, car_id, order_date) VALUES
+(1, 1, CURRENT_DATE),
+(2, 2, CURRENT_DATE);
+
+INSERT INTO order_services(order_id, service_id) VALUES
+(1, 1),
+(1, 2),
+(2, 2);
+
+-- =====================
+-- PROCEDURES
+-- =====================
+
+CREATE OR REPLACE PROCEDURE add_client(p_name VARCHAR, p_phone VARCHAR)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO clients(name, phone)
+    VALUES (p_name, p_phone);
+END;
+$$;
+
+-- =====================
+-- FUNCTIONS
+-- =====================
+
+CREATE OR REPLACE FUNCTION get_order_total(p_order_id INT)
+RETURNS INT
+LANGUAGE plpgsql
+AS $$
+DECLARE total INT;
+BEGIN
+    SELECT SUM(s.price)
+    INTO total
+    FROM order_services os
+    JOIN services s ON os.service_id = s.id
+    WHERE os.order_id = p_order_id;
+
+    RETURN total;
+END;
+$$;
+
+-- =====================
+-- TRIGGER
+-- =====================
+
+CREATE OR REPLACE FUNCTION log_order_delete()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO order_log(action)
+    VALUES ('Order deleted');
+    RETURN OLD;
+END;
+$$;
+
+CREATE TRIGGER trg_delete_order
+AFTER DELETE ON orders
+FOR EACH ROW
+EXECUTE FUNCTION log_order_delete();
